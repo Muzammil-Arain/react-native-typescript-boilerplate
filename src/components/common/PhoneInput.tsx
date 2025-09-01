@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { StyleProp } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { StyleProp, useColorScheme } from 'react-native';
 import {
   StyleSheet,
   TextInputProps,
@@ -8,7 +8,7 @@ import {
   TextInputSubmitEditingEventData,
   TextStyle,
 } from 'react-native';
-import { CENTER, COLORS, isIOS, REGEX } from 'utils/index';
+import { CENTER, COLORS, isIOS, REGEX, safeString } from 'utils/index';
 import { Typography } from './Typography';
 import { FontSize, StyleType } from 'types/index';
 import { useFocus } from 'hooks/useFocus';
@@ -24,6 +24,8 @@ interface PhoneInputProp extends PhoneInputProps {
   value: string;
   placeholder: string;
   onChangeText: (text: string) => void;
+  onChangeCountryCode: (text: string) => void;
+  onChangeCallingCode: (text: string) => void;
   style?: StyleProp<TextStyle>;
   returnKeyType?: TextInputProps['returnKeyType'];
   onSubmitEditing?: (e: NativeSyntheticEvent<TextInputSubmitEditingEventData>) => void;
@@ -62,6 +64,8 @@ export const PhoneInputComponent: React.FC<PhoneInputProp> = ({
   allowSpacing = true,
   name,
   startIcon,
+  onChangeCountryCode,
+  onChangeCallingCode,
   endIcon,
   darkTheme,
   titleStyle,
@@ -74,8 +78,8 @@ export const PhoneInputComponent: React.FC<PhoneInputProp> = ({
   const [showError, setShowError] = useState('');
   const [countryCode, setCountryCode] = useState('');
   const isErrorShown = touched && error;
-  const height = isTitleInLine ? (isIOS() ? 36 : 42) : isIOS() ? 42 : 48;
-
+  const height = isTitleInLine ? (isIOS() ? 36 : 40) : isIOS() ? 44 : 48;
+  const isDarkMode = useColorScheme() == 'dark';
   const handleTextChange = (text: string) => {
     onChangeText(!allowSpacing ? text.replace(REGEX.REMOVE_SPACES, '') : text);
   };
@@ -83,6 +87,20 @@ export const PhoneInputComponent: React.FC<PhoneInputProp> = ({
   const handleSubmitEditing = (e: NativeSyntheticEvent<TextInputSubmitEditingEventData>) => {
     if (onSubmitEditing) onSubmitEditing(e);
   };
+
+  const validateNumber = (text: string) => {
+    const isValid = phoneRef.current?.isValidNumber(text);
+    const startsWithPlusZero = text.startsWith(`+${countryCode}0`);
+    if ((touched && !isValid) || (touched && startsWithPlusZero)) {
+      setShowError(i18n.t(VALIDATION_MESSAGES.WRONG_PHONE_NUMBER));
+    } else {
+      setShowError('');
+    }
+  };
+
+  useEffect(() => {
+    validateNumber(value);
+  }, []);
 
   return (
     <View style={[styles.container, containerStyle]}>
@@ -119,7 +137,7 @@ export const PhoneInputComponent: React.FC<PhoneInputProp> = ({
               containerStyle={[{ height }, styles.innerContainer]}
               countryPickerButtonStyle={styles.countryPickerButtonStyle}
               textInputProps={{
-                placeholderTextColor: COLORS.TEXT,
+                placeholderTextColor: isDarkMode ? COLORS.ICONS : COLORS.TEXT,
                 editable: editable,
                 returnKeyType: returnKeyType,
                 maxLength: 12,
@@ -128,23 +146,18 @@ export const PhoneInputComponent: React.FC<PhoneInputProp> = ({
                 onBlur: () => setActiveInput(''),
                 onFocus: () => setActiveInput(name),
               }}
+              disabled={!editable}
               textInputStyle={[{ height }, styles.textInputStyle]}
               codeTextStyle={styles.codeTextStyle}
               textContainerStyle={[{ height }, styles.textContainerStyle]}
               onChangeCountry={country => {
-                setCountryCode(country.callingCode?.[0]);
+                setCountryCode(country?.callingCode?.[0]);
+                onChangeCallingCode(safeString(country?.callingCode?.[0]));
+                onChangeCountryCode(country?.cca2);
               }}
               onChangeFormattedText={(text: string) => {
-                const isValid = phoneRef.current?.isValidNumber(text);
-                const startsWithPlusZero = text.startsWith(`+${countryCode}0`);
-
-                if ((touched && !isValid) || (touched && startsWithPlusZero)) {
-                  setShowError(i18n.t(VALIDATION_MESSAGES.WRONG_PHONE_NUMBER));
-                } else {
-                  setShowError('');
-                }
-
                 handleTextChange(text);
+                validateNumber(text);
               }}
               withDarkTheme={darkTheme}
               autoFocus={autoFocus}
@@ -203,6 +216,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     textAlign: 'right',
     color: COLORS.ERROR,
+    fontSize: FontSize.Small,
   },
   innerContainer: {
     ...CENTER,
@@ -218,7 +232,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.INPUT_BACKGROUND,
   },
   textContainerStyle: {
-    maxWidth: '65%',
+    maxWidth: isIOS() ? '66%' : '68%',
     backgroundColor: COLORS.INPUT_BACKGROUND,
   },
   textInputStyle: {

@@ -18,26 +18,43 @@ export type RootStackParamList = {
   [SCREENS.NOTIFICATIONS]: undefined;
   [SCREENS.NOTIFICATION_LISTING]: undefined;
   [SCREENS.PROFILE]: undefined;
+  [SCREENS.ADD_CARD]: undefined;
+  [SCREENS.BOTTOM_STACK]: undefined;
   [SCREENS.SETTINGS]: undefined;
+  [SCREENS.WALLET]: undefined;
   [SCREENS.HELP]: undefined;
+  [SCREENS.CHANGE_PASSWORD]: undefined;
   [SCREENS.ABOUT]: undefined;
   [SCREENS.CONTACT_US]: undefined;
+  [SCREENS.REVIEWS]: undefined;
+  [SCREENS.CHAT]: undefined;
   [SCREENS.FAQ]: undefined;
   [SCREENS.TASKS]: undefined;
   [SCREENS.SHOP]: undefined;
   [SCREENS.CART]: undefined;
+  [SCREENS.FAVORITES]: undefined;
   [SCREENS.CHECKOUT]: undefined;
+  [SCREENS.EDIT_PROFILE]: undefined;
+  [SCREENS.LANGUAGE]: undefined;
   [SCREENS.ORDERS]: undefined;
+  [SCREENS.FILTER]: {
+    data: {
+      heading: string;
+    };
+  };
+  [SCREENS.PRIVACY_POLICY]: { title: string };
   [SCREENS.PAYMENTS]: undefined;
   [SCREENS.INVOICES]: undefined;
-  [SCREENS.ADD_REVIEW]: { isNotEditable: boolean };
+  [SCREENS.ADD_REVIEW]: {
+    isNotEditable: boolean;
+  };
 
   // Auth Screens
   [SCREENS.LOGIN]: undefined;
   [SCREENS.SIGN_UP]: undefined;
   [SCREENS.FORGOT_PASSWORD]: undefined;
   [SCREENS.RESET_PASSWORD]: { token: string };
-  [SCREENS.VERIFICATION]: { isFromForgot: boolean };
+  [SCREENS.VERIFICATION]: { isFromForgot?: boolean; email: string };
 };
 
 export const navigationRef = createNavigationContainerRef<RootStackParamList>();

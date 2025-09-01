@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { StyleProp } from 'react-native';
+import { StyleProp, useColorScheme } from 'react-native';
 import {
   TextInput,
   StyleSheet,
@@ -40,10 +40,11 @@ interface InputProps extends TextInputProps {
   isTitleInLine?: boolean;
   error?: string;
   lineAfterIcon?: boolean;
-  startIcon: IconComponentProps;
+  startIcon?: IconComponentProps;
   endIcon?: IconComponentProps;
   containerStyle?: StyleType;
   secondContainerStyle?: StyleType;
+  inputContainerWithTitleStyle?: StyleType;
   titleStyle?: StyleProp<TextStyle>;
 }
 
@@ -53,7 +54,7 @@ export const Input: React.FC<InputProps> = ({
   value,
   placeholder,
   error,
-  onChangeText,
+  onChangeText = () => {},
   style,
   endImage,
   touched,
@@ -73,12 +74,13 @@ export const Input: React.FC<InputProps> = ({
   secondContainerStyle,
   editable,
   titleStyle,
+  inputContainerWithTitleStyle,
   onPress,
   ...rest
 }) => {
   const inputRef = useRef<TextInput>(null);
   const { activeInput, setActiveInput, focusNextInput, textInput } = useFocus();
-  const height = isTitleInLine ? 36 : 42;
+  const height = isTitleInLine ? 40 : 42;
   const isErrorShown = touched && error;
   useEffect(() => {
     textInput(name, inputRef.current);
@@ -97,7 +99,7 @@ export const Input: React.FC<InputProps> = ({
       focusNextInput(); // Focus next input
     }
   };
-
+  const isDarkMode = useColorScheme() == 'dark';
   return (
     <View style={[styles.container, containerStyle]}>
       {!isTitleInLine && title && (
@@ -119,11 +121,11 @@ export const Input: React.FC<InputProps> = ({
         ]}
       >
         {/* {startIcon && <Icon {...startIcon} iconStyle={[styles.startIcon, startIcon.iconStyle]} />} */}
-        <Icon iconStyle={[styles.startIcon, startIcon?.iconStyle]} {...startIcon} />
+        {startIcon && <Icon iconStyle={[styles.startIcon, startIcon?.iconStyle]} {...startIcon} />}
         {lineAfterIcon && <View style={styles.lineStyle} />}
         {label && <Typography style={styles.label}>{label}</Typography>}
 
-        <View style={styles.inputContainerWithTitle}>
+        <View style={[styles.inputContainerWithTitle, inputContainerWithTitleStyle]}>
           {isTitleInLine && title && (
             <Typography style={[styles.title, titleStyle]}>{title}</Typography>
           )}
@@ -134,7 +136,7 @@ export const Input: React.FC<InputProps> = ({
               placeholder={i18n.t(placeholder)}
               value={value}
               onPress={onPress}
-              placeholderTextColor={COLORS.TEXT}
+              placeholderTextColor={isDarkMode ? COLORS.ICONS : COLORS.TEXT}
               onChangeText={handleTextChange}
               multiline={!!maxLines}
               numberOfLines={maxLines}
@@ -199,6 +201,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     textAlign: 'right',
     color: COLORS.ERROR,
+    fontSize: FontSize.Small,
   },
   input: {
     flex: 1,

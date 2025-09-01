@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
-import { getItem, requestNotificationPermission } from 'utils/index';
+import { getItem } from 'utils/index';
 import { VARIABLES } from 'constants/common';
 import { setAppLanguage, setIsUserLoggedIn, setIsUserVisitedApp } from 'store/slices/appSettings';
 import { RootState, useAppDispatch, useAppSelector } from 'types/reduxTypes';
 import { useTranslation } from './useTranslation';
+import crashlytics from '@react-native-firebase/crashlytics';
+import { requestNotificationPermission } from 'utils/notifications';
 import { getUserDetails } from 'api/functions/app/user';
 
 interface UserLoginStatus {
@@ -24,6 +26,7 @@ export const useUserLoginStatus = (): UserLoginStatus => {
   useEffect(() => {
     const checkUserIsLogin = async () => {
       try {
+        crashlytics().log('App mounted.');
         const hasUserVisitedTheApp = await getItem(VARIABLES.IS_USER_VISITED_THE_APP);
         const userSelectedLanguage = await getItem(VARIABLES.LANGUAGE);
         if (hasUserVisitedTheApp) {
@@ -35,20 +38,23 @@ export const useUserLoginStatus = (): UserLoginStatus => {
         }
         const isUserLoggedInApp = await getItem(VARIABLES.IS_USER_LOGGED_IN);
         if (isUserLoggedInApp) {
+          await getUserDetails();
           dispatch(setIsUserLoggedIn(true));
-          // await requestNotificationPermission();
-          // await getUserDetails();
+          await requestNotificationPermission();
         }
       } catch (error) {
         console.error('Error checking user login status:', error);
       } finally {
-        setTimeout(() => {
-          setIsLoading(false);
-        }, 2000);
+        setTimeout(
+          () => {
+            setIsLoading(false);
+          },
+          isUserLoggedIn ? 1000 : 4000,
+        );
       }
     };
     checkUserIsLogin();
-  }, []);
+  }, [isUserLoggedIn]);
 
   return {
     isUserLoggedIn: isUserLoggedIn,

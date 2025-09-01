@@ -1,7 +1,9 @@
-import { KeyboardAvoidingView, ScrollView, StatusBar, StyleSheet, View } from 'react-native';
-import { COLORS, isIOS, screenHeight } from 'utils/index';
+import { Keyboard, KeyboardAvoidingView, ScrollView, StatusBar, StyleSheet } from 'react-native';
+import { COLORS, isIOS } from 'utils/index';
 import { Loader } from './index';
 import { RootState, useAppSelector } from 'types/reduxTypes';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useEffect, useState } from 'react';
 
 interface WrapperProps {
   children: React.ReactNode;
@@ -25,10 +27,29 @@ export const Wrapper: React.FC<WrapperProps> = ({
   showAppLoader = false,
 }) => {
   const isAppLoading = useAppSelector((state: RootState) => state.app.isAppLoading);
+  const insets = useSafeAreaInsets();
+
+  const [isKeyboardVisible, setKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    const keyboardDidShowListener = Keyboard.addListener('keyboardDidShow', () => {
+      setKeyboardVisible(true); // or some other action
+    });
+    const keyboardDidHideListener = Keyboard.addListener('keyboardDidHide', () => {
+      setKeyboardVisible(false); // or some other action
+    });
+
+    return () => {
+      keyboardDidHideListener.remove();
+      keyboardDidShowListener.remove();
+    };
+  }, []);
 
   return (
     <>
-      {useSafeArea && <View style={[styles.safeArea, { backgroundColor }]} />}
+      {useSafeArea && (
+        <SafeAreaView edges={['top']} style={[styles.safeArea, { backgroundColor }]} />
+      )}
       <StatusBar
         backgroundColor={backgroundColor}
         barStyle={darkMode ? 'dark-content' : 'light-content'}
@@ -36,8 +57,15 @@ export const Wrapper: React.FC<WrapperProps> = ({
       {loader && <Loader />}
       {showAppLoader && isAppLoading && <Loader />}
       <KeyboardAvoidingView
-        behavior={isIOS() ? 'padding' : 'height'}
-        style={[styles.container, { backgroundColor: COLORS.WHITE }]}
+        behavior={isIOS() ? 'padding' : isKeyboardVisible ? 'height' : undefined}
+        style={[
+          styles.container,
+          {
+            backgroundColor: COLORS.WHITE,
+            paddingBottom: insets.bottom,
+          },
+        ]}
+        // keyboardVerticalOffset={isIOS() ? 0 : 80}
       >
         {useScrollView ? (
           <ScrollView
@@ -59,7 +87,7 @@ export const Wrapper: React.FC<WrapperProps> = ({
 
 const styles = StyleSheet.create({
   safeArea: {
-    height: isIOS() ? screenHeight(5) : 0,
+    flex: 0,
   },
   container: {
     flex: 1,

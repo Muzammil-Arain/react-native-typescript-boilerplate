@@ -1,122 +1,197 @@
+import { StyleSheet, View } from 'react-native';
+import { Button, Icon, Input, PhoneInputComponent, Photo, Wrapper } from 'components/index';
+import { IMAGES, VARIABLES } from 'constants/index';
+import { COMMON_TEXT } from 'constants/index';
+import { FocusProvider, useFormikForm } from 'hooks/index';
+import { FontSize, FontWeight, useAppSelector } from 'types/index';
 import {
-  Autocomplete,
-  Button,
-  Header,
-  Input,
-  PhoneInputComponent,
-  RowComponent,
-  Wrapper,
-} from 'components/common';
-import {COMMON_TEXT} from 'constants/screens';
-import {FocusProvider} from 'hooks/useFocus';
-import {useFormikForm} from 'hooks/useFormik';
-import {onBack} from 'navigation/Navigators';
-import {StyleSheet, View} from 'react-native';
-import {FontWeight} from 'types/fontTypes';
-import {COLORS} from 'utils/colors';
-import {STYLES} from 'utils/commonStyles';
-import {screenWidth} from 'utils/helpers';
-import {AddressDetails} from 'utils/location';
-import {editProfileValidationSchema} from 'utils/validations';
-
-interface EditProfileFormValues {
-  email: string;
-  firstName: string;
-  lastName: string;
-  phoneNumber: string;
-  location: AddressDetails | null;
-}
+  editProfileValidationSchema,
+  getCurrentLocation,
+  reverseGeocode,
+  screenHeight,
+  screenWidth,
+  COLORS,
+  FLEX_CENTER,
+  STYLES,
+  safeString,
+  splitPhoneNumberWithCode,
+  openCameraOrGallery,
+  normalizePhoneNumber,
+} from 'utils/index';
+import { updateUserDetails } from 'api/functions/app/user';
+import { EditProfileFormExtended } from './Profile';
+import { useMediaPicker, UseMediaPickerOptions } from 'hooks/useMediaPicker';
 
 export const EditProfile = () => {
-  //   const dispatch = useAppDispatch();
-  const initialValues: EditProfileFormValues = {
-    email: 'shahid@gmail.com',
-    firstName: 'Shahid',
-    lastName: 'Raza',
-    phoneNumber: '',
-    location: null,
+  const { pickMedia, selectedMedia } = useMediaPicker();
+  const { userDetails } = useAppSelector(state => state?.user);
+  const initialValues: EditProfileFormExtended = {
+    email: safeString(userDetails?.email),
+    full_name: safeString(userDetails?.full_name),
+    user_name: safeString(userDetails?.user_name),
+    country: safeString(userDetails?.country),
+    phone_number: safeString(splitPhoneNumberWithCode(userDetails?.phone_number)?.number),
+    country_code: safeString(userDetails?.country_code),
+    calling_code:
+      safeString(splitPhoneNumberWithCode(userDetails?.phone_number)?.countryCode) ??
+      safeString(userDetails?.calling_code),
   };
 
-  const handleSubmit = async (values: EditProfileFormValues) => {
-    onBack();
+  const getCountry = async () => {
+    const position = await getCurrentLocation();
+    if (position?.coords) {
+      const getAddress = await reverseGeocode({
+        latitude: position?.coords?.latitude,
+        longitude: position?.coords?.longitude,
+      });
+      formik.setFieldValue('country', getAddress?.country);
+    }
   };
 
-  const formik = useFormikForm<EditProfileFormValues>({
+  const handleSubmit = async (values: EditProfileFormExtended) => {
+    const phone_number = normalizePhoneNumber(values?.phone_number, values?.calling_code);
+
+    updateUserDetails({
+      ...values,
+      phone_number,
+      ...(selectedMedia?.[0]?.uri && {
+        profile_image: selectedMedia?.[0],
+      }),
+    });
+  };
+
+  const formik = useFormikForm<EditProfileFormExtended>({
     initialValues,
+    enableReinitialize: true,
     validationSchema: editProfileValidationSchema,
     onSubmit: handleSubmit,
   });
-
+  const imageConfig: UseMediaPickerOptions = {
+    mediaType: 'image',
+    cropping: true,
+    width: 300,
+    height: 300,
+    cropperCircleOverlay: true,
+  };
   return (
-    <Wrapper useScrollView>
-      <Header title={COMMON_TEXT.EDIT_PROFILE} />
+    <Wrapper useScrollView={true} useSafeArea={false}>
       <View style={STYLES.CONTAINER}>
         <FocusProvider>
-          <RowComponent style={styles.row}>
-            <Input
-              titleStyle={styles.title}
-              name={COMMON_TEXT.FIRST_NAME}
-              title={COMMON_TEXT.FIRST_NAME}
-              containerStyle={styles.nameinput}
-              onChangeText={formik.handleChange('firstName')}
-              onBlur={formik.handleBlur('firstName')}
-              value={formik.values.firstName}
-              placeholder={COMMON_TEXT.ENTER_FIRST_NAME}
-              error={formik.errors.firstName}
-              touched={Boolean(formik.touched.firstName && formik.submitCount)}
-            />
-            <Input
-              titleStyle={styles.title}
-              name={COMMON_TEXT.LAST_NAME}
-              title={COMMON_TEXT.LAST_NAME}
-              containerStyle={styles.nameinput}
-              onChangeText={formik.handleChange('lastName')}
-              onBlur={formik.handleBlur('lastName')}
-              value={formik.values.lastName}
-              placeholder={COMMON_TEXT.ENTER_LAST_NAME}
-              error={formik.errors.lastName}
-              touched={Boolean(formik.touched.lastName && formik.submitCount)}
-            />
-          </RowComponent>
+          <View style={styles.profileHeader}>
+            <View style={styles.photoContainer}>
+              <Photo
+                source={selectedMedia?.[0]?.uri ?? userDetails?.profile_image ?? IMAGES.USER_IMAGE}
+                resizeMode='contain'
+                imageStyle={styles.photo}
+              />
+              <Icon
+                componentName={VARIABLES.Entypo}
+                iconName={'camera'}
+                onPress={() => {
+                  openCameraOrGallery({
+                    cameraPress: () => {
+                      pickMedia({ ...imageConfig, source: 'camera' });
+                    },
+                    galleryPress: () => {
+                      pickMedia({
+                        ...imageConfig,
+                        source: 'gallery',
+                      });
+                    },
+                  });
+                }}
+                color={COLORS.PRIMARY}
+                iconStyle={styles.editIcon}
+              />
+            </View>
+          </View>
           <Input
-            titleStyle={styles.title}
+            name={COMMON_TEXT.FULL_NAME}
+            title={COMMON_TEXT.FULL_NAME}
+            onChangeText={formik.handleChange('full_name')}
+            onBlur={formik.handleBlur('full_name')}
+            value={formik.values.full_name}
+            placeholder={COMMON_TEXT.ENTER_FULL_NAME}
+            startIcon={{
+              componentName: VARIABLES.Feather,
+              iconName: 'user',
+            }}
+            error={formik.errors.full_name}
+            touched={Boolean(formik.touched.full_name && formik.submitCount)}
+          />
+          <Input
+            name={COMMON_TEXT.USERNAME}
+            title={COMMON_TEXT.USERNAME}
+            onChangeText={formik.handleChange('user_name')}
+            onBlur={formik.handleBlur('user_name')}
+            value={formik.values.user_name}
+            placeholder={COMMON_TEXT.ENTER_USER_NAME}
+            startIcon={{
+              componentName: VARIABLES.Feather,
+              iconName: 'user',
+            }}
+            error={formik.errors.user_name}
+            touched={Boolean(formik.touched.user_name && formik.submitCount)}
+          />
+          <Input
             name={COMMON_TEXT.EMAIL}
             title={COMMON_TEXT.EMAIL}
-            editable={false}
             onChangeText={formik.handleChange('email')}
             onBlur={formik.handleBlur('email')}
             value={formik.values.email}
             allowSpacing={false}
+            editable={false}
+            startIcon={{
+              componentName: VARIABLES.MaterialCommunityIcons,
+              iconName: 'email-outline',
+            }}
             keyboardType={'email-address'}
             placeholder={COMMON_TEXT.ENTER_YOUR_EMAIL}
             error={formik.errors.email}
             touched={Boolean(formik.touched.email && formik.submitCount)}
           />
-
+          <Input
+            name={COMMON_TEXT.COUNTRY}
+            title={COMMON_TEXT.COUNTRY}
+            onChangeText={formik.handleChange('country')}
+            onBlur={formik.handleBlur('country')}
+            value={formik.values.country}
+            placeholder={COMMON_TEXT.ENTER_COUNTRY}
+            startIcon={{
+              componentName: VARIABLES.MaterialIcons,
+              iconName: 'language',
+            }}
+            endIcon={{
+              componentName: VARIABLES.MaterialIcons,
+              iconName: 'my-location',
+              size: FontSize.Large,
+              onPress: () => {
+                getCountry();
+              },
+            }}
+            error={formik.errors.country}
+            touched={Boolean(formik.touched.country && formik.submitCount)}
+          />
           <PhoneInputComponent
-            titleStyle={styles.title}
             name={COMMON_TEXT.PHONE_NUMBER}
             title={COMMON_TEXT.PHONE_NUMBER}
-            onChangeText={formik.handleChange('phoneNumber')}
-            value={formik.values.phoneNumber}
-            defaultCode={'PK'}
+            onChangeText={formik.handleChange('phone_number')}
+            value={formik.values.phone_number}
             allowSpacing={false}
-            placeholder={COMMON_TEXT.ENTER_YOUR_PHONE_NUMBER}
-            error={formik.errors.phoneNumber}
-            touched={Boolean(formik.touched.phoneNumber && formik.submitCount)}
-          />
-
-          {/* <Autocomplete
-            containerStyle={styles.spacing}
-            title={COMMON_TEXT.LOCATION}
-            titleStyle={styles.title}
-            setReverseGeocodedAddress={address => {
-              formik.setFieldValue('location', address);
+            defaultCode={formik.values.country_code as any}
+            onChangeCountryCode={formik.handleChange('country_code')}
+            onChangeCallingCode={formik.handleChange('calling_code')}
+            startIcon={{
+              componentName: VARIABLES.Feather,
+              iconName: 'phone',
             }}
-          /> */}
+            placeholder={COMMON_TEXT.PHONE_NUMBER}
+            error={formik.errors.phone_number}
+            touched={Boolean(formik.touched.phone_number && formik.submitCount)}
+          />
         </FocusProvider>
-
         <Button
+          loading={true}
           title={COMMON_TEXT.UPDATE}
           onPress={formik.handleSubmit}
           style={styles.button}
@@ -135,8 +210,42 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10,
   },
+  profileHeader: {
+    marginBottom: 10,
+    ...FLEX_CENTER,
+  },
+  photoContainer: {
+    marginVertical: 20,
+    ...FLEX_CENTER,
+  },
+  editIcon: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    backgroundColor: COLORS.WHITE,
+    borderWidth: 1,
+    borderColor: COLORS.PRIMARY,
+    padding: 5,
+    borderRadius: 14,
+    overflow: 'hidden',
+  },
+  photo: {
+    width: screenWidth(30),
+    height: screenHeight(14),
+    borderWidth: 1,
+    padding: 5,
+    backgroundColor: COLORS.WHITE,
+    borderColor: COLORS.PRIMARY,
+    borderRadius: screenWidth(35),
+  },
   button: {
-    marginVertical: 30,
+    marginVertical: 20,
+  },
+  changePasswordText: {
+    color: COLORS.PRIMARY,
+    fontSize: FontSize.MediumLarge,
+    textAlign: 'center',
+    marginBottom: 20,
   },
   line: {
     width: screenWidth(100),
@@ -146,5 +255,5 @@ const styles = StyleSheet.create({
   title: {
     fontWeight: FontWeight.Bold,
   },
-  spacing: {marginBottom: 10},
+  spacing: { marginBottom: 10 },
 });

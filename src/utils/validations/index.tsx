@@ -1,4 +1,4 @@
-import { string, StringSchema, object, ref, Schema } from 'yup';
+import { string, StringSchema, object, ref, ObjectShape } from 'yup';
 import { VALIDATION_MESSAGES } from 'constants/validationMessages';
 import { REGEX } from '../regex';
 import { COMMON_TEXT } from 'constants/screens';
@@ -8,16 +8,14 @@ import { LANGUAGES } from 'constants/common';
 type StringValidationOptions = {
   regex?: RegExp;
   regexMessage?: string;
+  minLengthMessage?: string;
+  maxLengthMessage?: string;
   isRequired?: boolean;
   nullable?: boolean;
   name?: string;
   minLength?: number;
   maxLength?: number;
 };
-
-interface FieldObject {
-  [key: string]: StringSchema<string | null | undefined>;
-}
 
 type Values = {
   [key: string]: string | number;
@@ -58,22 +56,75 @@ const getValidationMessageWithTranslation = (key: string, values: Values): strin
   }
 };
 
-const createObjectShape = (fields: FieldObject): Schema<object> => {
-  return object().shape(fields);
+const createObjectShape = <T extends ObjectShape>(fields: T) => {
+  return object(fields);
 };
 
-const createStringValidationSchema = ({
+// const createStringValidationSchema = ({
+//   regex,
+//   regexMessage,
+//   isRequired = true,
+//   name,
+//   nullable = false,
+//   minLength,
+//   maxLength,
+// }: StringValidationOptions): StringSchema<string | null | undefined> => {
+//   let schema: StringSchema<string | null | undefined> = string().transform((_, originalValue) =>
+//     typeof originalValue === 'string' ? originalValue.trim() : originalValue,
+//   );
+
+//   if (isRequired && name && !nullable) {
+//     schema = schema.required(() =>
+//       getValidationMessageWithTranslation(VALIDATION_MESSAGES.IS_REQUIRED, {
+//         name,
+//       }),
+//     );
+//   }
+
+//   if (regex && regexMessage) {
+//     schema = schema.matches(regex, () => getValidationMessageWithTranslation(regexMessage, {}));
+//   }
+
+//   if (minLength !== undefined) {
+//     schema = schema.min(minLength, () =>
+//       getValidationMessageWithTranslation(VALIDATION_MESSAGES.MIN_LENGTH, {
+//         minLength,
+//       }),
+//     );
+//   }
+
+//   if (maxLength !== undefined) {
+//     schema = schema.max(maxLength, () =>
+//       getValidationMessageWithTranslation(VALIDATION_MESSAGES.MAX_LENGTH, {
+//         maxLength,
+//       }),
+//     );
+//   }
+
+//   if (nullable) {
+//     schema = schema.nullable();
+//   }
+//   return schema;
+// };
+
+// Common schemas
+
+function createStringValidationSchema<TNullable extends boolean = false>({
   regex,
   regexMessage,
   isRequired = true,
   name,
-  nullable = false,
+  nullable = false as TNullable,
   minLength,
+  minLengthMessage,
   maxLength,
-}: StringValidationOptions): StringSchema<string | null | undefined> => {
-  let schema: StringSchema<string | null | undefined> = string().transform((_, originalValue) =>
+  maxLengthMessage,
+}: StringValidationOptions & { nullable?: TNullable }): TNullable extends true
+  ? StringSchema<string | null>
+  : StringSchema<string> {
+  let schema = string().transform((_, originalValue) =>
     typeof originalValue === 'string' ? originalValue.trim() : originalValue,
-  );
+  ) as any;
 
   if (isRequired && name && !nullable) {
     schema = schema.required(() =>
@@ -88,28 +139,36 @@ const createStringValidationSchema = ({
   }
 
   if (minLength !== undefined) {
-    schema = schema.min(minLength, () =>
-      getValidationMessageWithTranslation(VALIDATION_MESSAGES.MIN_LENGTH, {
-        minLength,
-      }),
+    schema = schema.min(
+      minLength,
+      minLengthMessage
+        ? minLengthMessage
+        : () =>
+            getValidationMessageWithTranslation(VALIDATION_MESSAGES.MIN_LENGTH, {
+              minLength,
+            }),
     );
   }
 
   if (maxLength !== undefined) {
-    schema = schema.max(maxLength, () =>
-      getValidationMessageWithTranslation(VALIDATION_MESSAGES.MAX_LENGTH, {
-        maxLength,
-      }),
+    schema = schema.max(
+      maxLength,
+      maxLengthMessage
+        ? minLengthMessage
+        : () =>
+            getValidationMessageWithTranslation(VALIDATION_MESSAGES.MAX_LENGTH, {
+              maxLength,
+            }),
     );
   }
 
   if (nullable) {
     schema = schema.nullable();
   }
-  return schema;
-};
 
-// Common schemas
+  return schema;
+}
+
 const emailSchema = createStringValidationSchema({
   regex: REGEX.EMAIL,
   regexMessage: VALIDATION_MESSAGES.INVALID_EMAIL_FORMAT,
@@ -149,10 +208,10 @@ const currentPasswordSchema = createStringValidationSchema({
   ...passwordValidation,
 });
 const phoneNumberSchema = createStringValidationSchema({
-  regex: REGEX.PHONE_NUMBER,
   name: COMMON_TEXT.PHONE_NUMBER,
-  regexMessage: VALIDATION_MESSAGES.WRONG_PHONE_NUMBER,
-  minLength: 11,
+  minLengthMessage: VALIDATION_MESSAGES.WRONG_PHONE_NUMBER,
+  maxLengthMessage: VALIDATION_MESSAGES.WRONG_PHONE_NUMBER,
+  minLength: 7,
   maxLength: 17,
 });
 
@@ -172,11 +231,11 @@ const verificationCodeSchema = createStringValidationSchema({
   maxLength: 6,
 });
 
-const linkSchema = createStringValidationSchema({
-  regex: REGEX.URL,
-  regexMessage: VALIDATION_MESSAGES.INVALID_URL_FORMAT,
-  nullable: true,
-});
+// const linkSchema = createStringValidationSchema({
+//   regex: REGEX.URL,
+//   regexMessage: VALIDATION_MESSAGES.INVALID_URL_FORMAT,
+//   nullable: true,
+// });
 
 // Validation schemas
 export const loginValidationSchema = createObjectShape({
@@ -199,7 +258,7 @@ export const signUpValidationSchema = createObjectShape({
     minLength: 3,
     maxLength: 25,
   }),
-  username: userNameSchema,
+  user_name: userNameSchema,
   country: createStringValidationSchema({
     name: COMMON_TEXT.COUNTRY,
     regex: REGEX.FIRST_NAME,
@@ -212,7 +271,7 @@ export const signUpValidationSchema = createObjectShape({
     minLength: 3,
     maxLength: 25,
   }),
-  phoneNumber: phoneNumberSchema,
+  phone_number: phoneNumberSchema,
   confirmPassword: confirmPasswordSchema({ name: 'password' }),
 });
 
@@ -287,70 +346,46 @@ export const cardValidationSchema = createObjectShape({
 
 export const contactUsValidationSchema = createObjectShape({
   email: emailSchema,
-  firstName: createStringValidationSchema({
-    name: COMMON_TEXT.FIRST_NAME,
-    regex: REGEX.FIRST_NAME,
-    regexMessage: getValidationMessageWithTranslation(
-      VALIDATION_MESSAGES.INVALID_NAME_WITH_HYPHEN,
-      {
-        name: COMMON_TEXT.FIRST_NAME,
-      },
-    ),
-    minLength: 3,
-    maxLength: 25,
-  }),
-  lastName: createStringValidationSchema({
-    name: COMMON_TEXT.LAST_NAME,
-    regex: REGEX.FIRST_NAME,
-    regexMessage: getValidationMessageWithTranslation(
-      VALIDATION_MESSAGES.INVALID_NAME_WITH_HYPHEN,
-      {
-        name: COMMON_TEXT.LAST_NAME,
-      },
-    ),
-    minLength: 3,
-    maxLength: 25,
+  subject: createStringValidationSchema({
+    name: 'Subject',
+    minLength: 5,
+    maxLength: 50,
   }),
   message: createStringValidationSchema({
     name: COMMON_TEXT.MESSAGE,
     minLength: 50,
     maxLength: 500,
   }),
-  phoneNumber: phoneNumberSchema,
 });
 
 export const editProfileValidationSchema = createObjectShape({
+  full_name: createStringValidationSchema({
+    name: COMMON_TEXT.FULL_NAME,
+    regex: REGEX.FIRST_NAME,
+    regexMessage: getValidationMessageWithTranslation(
+      VALIDATION_MESSAGES.INVALID_NAME_WITH_HYPHEN,
+      {
+        name: COMMON_TEXT.FULL_NAME,
+      },
+    ),
+    minLength: 3,
+    maxLength: 25,
+  }),
+  user_name: userNameSchema,
+  country: createStringValidationSchema({
+    name: COMMON_TEXT.COUNTRY,
+    regex: REGEX.FIRST_NAME,
+    regexMessage: getValidationMessageWithTranslation(
+      VALIDATION_MESSAGES.INVALID_NAME_WITH_HYPHEN,
+      {
+        name: COMMON_TEXT.COUNTRY,
+      },
+    ),
+    minLength: 3,
+    maxLength: 25,
+  }),
+  phone_number: phoneNumberSchema,
   email: emailSchema,
-  firstName: createStringValidationSchema({
-    name: COMMON_TEXT.FIRST_NAME,
-    regex: REGEX.FIRST_NAME,
-    regexMessage: getValidationMessageWithTranslation(
-      VALIDATION_MESSAGES.INVALID_NAME_WITH_HYPHEN,
-      {
-        name: COMMON_TEXT.FIRST_NAME,
-      },
-    ),
-    minLength: 3,
-    maxLength: 25,
-  }),
-  lastName: createStringValidationSchema({
-    name: COMMON_TEXT.LAST_NAME,
-    regex: REGEX.FIRST_NAME,
-    regexMessage: getValidationMessageWithTranslation(
-      VALIDATION_MESSAGES.INVALID_NAME_WITH_HYPHEN,
-      {
-        name: COMMON_TEXT.LAST_NAME,
-      },
-    ),
-    minLength: 3,
-    maxLength: 25,
-  }),
-  phoneNumber: phoneNumberSchema,
-  // location: createStringValidationSchema({
-  //   name: COMMON_TEXT.LOCATION,
-  //   minLength: 3,
-  //   maxLength: 20,
-  // }),
 });
 
 // Utility functions
@@ -365,212 +400,3 @@ export const formatExpiryDate = (value: string): string => {
   const cleanedValue = value.replace(/\D/g, '');
   return cleanedValue.replace(/(.{2})/, '$1/').trim();
 };
-
-// import {string, StringSchema, object, ref, Schema} from 'yup';
-// import {VALIDATION_MESSAGES} from 'constants/validationMessages';
-// import {REGEX} from '../regex';
-
-// type StringValidationOptions = {
-//   regex?: RegExp;
-//   regexMessage?: string;
-//   isRequired?: boolean;
-//   nullable?: boolean;
-//   name?: string;
-//   minLength?: number;
-//   maxLength?: number;
-// };
-
-// interface FieldObject {
-//   [key: string]: StringSchema<string | null | undefined>;
-// }
-
-// const createObjectShape = (fields: FieldObject): Schema<object> => {
-//   return object().shape(fields);
-// };
-
-// const createStringValidationSchema = ({
-//   regex,
-//   regexMessage,
-//   isRequired = true,
-//   name,
-//   nullable = false,
-//   minLength,
-//   maxLength,
-// }: StringValidationOptions): StringSchema<string | null | undefined> => {
-//   let schema: StringSchema<string | null | undefined> = string().transform(
-//     (_, originalValue) =>
-//       typeof originalValue === 'string' ? originalValue.trim() : originalValue,
-//   );
-
-//   if (isRequired && name && !nullable) {
-//     schema = schema.required(VALIDATION_MESSAGES.IS_REQUIRED({name}));
-//   }
-
-//   if (regex && regexMessage) {
-//     schema = schema.matches(regex, regexMessage);
-//   }
-
-//   if (minLength !== undefined) {
-//     schema = schema.min(
-//       minLength,
-//       VALIDATION_MESSAGES.MIN_LENGTH({minLength: minLength}),
-//     );
-//   }
-
-//   if (maxLength !== undefined) {
-//     schema = schema.max(
-//       maxLength,
-//       VALIDATION_MESSAGES.MAX_LENGTH({maxLength: maxLength}),
-//     );
-//   }
-
-//   if (nullable) {
-//     schema = schema.nullable();
-//   }
-//   return schema;
-// };
-
-// // Common schemas
-// const emailSchema = createStringValidationSchema({
-//   regex: REGEX.EMAIL,
-//   regexMessage: VALIDATION_MESSAGES.INVALID_EMAIL_FORMAT,
-//   name: 'Email field',
-// });
-
-// const passwordSchema = createStringValidationSchema({
-//   regex: REGEX.PASSWORD,
-//   regexMessage: VALIDATION_MESSAGES.PASSWORD_MUST_CONTAIN({}),
-//   name: 'Password field',
-//   minLength: 8,
-// });
-
-// const phoneNumberSchema = createStringValidationSchema({
-//   regex: REGEX.PHONE_NUMBER,
-//   name: 'Phone Number field',
-//   minLength: 11,
-//   maxLength: 17,
-// });
-
-// const userNameSchema = createStringValidationSchema({
-//   regex: REGEX.USERNAME,
-//   name: 'Username',
-//   minLength: 3,
-//   maxLength: 20,
-// });
-
-// const verificationCodeSchema = createStringValidationSchema({
-//   regex: REGEX.VERIFICATION,
-//   name: 'Verification code',
-//   minLength: 6,
-//   maxLength: 6,
-// });
-
-// const linkSchema = createStringValidationSchema({
-//   regex: REGEX.URL,
-//   regexMessage: VALIDATION_MESSAGES.INVALID_URL_FORMAT,
-//   nullable: true,
-// });
-
-// // Validation schemas
-// export const loginValidationSchema = createObjectShape({
-//   email: emailSchema,
-//   password: passwordSchema,
-// });
-
-// export const signUpValidationSchema = createObjectShape({
-//   email: emailSchema,
-//   username: userNameSchema,
-// });
-// export const verificationValidationSchema = createObjectShape({
-//   code: verificationCodeSchema,
-// });
-
-// export const changePasswordValidationSchema = createObjectShape({
-//   current_password: createStringValidationSchema({
-//     regex: REGEX.PASSWORD,
-//     regexMessage: VALIDATION_MESSAGES.PASSWORD_MUST_CONTAIN({
-//       name: 'Current',
-//     }),
-//     name: 'Current Password',
-//     minLength: 8,
-//   }),
-//   new_password: createStringValidationSchema({
-//     regex: REGEX.PASSWORD,
-//     regexMessage: VALIDATION_MESSAGES.PASSWORD_MUST_CONTAIN({name: 'New'}),
-//     name: 'New Password',
-//     minLength: 8,
-//   }),
-//   confirm_password: string()
-//     .oneOf([ref('new_password')], 'Passwords must match')
-//     .transform((_, originalValue) =>
-//       typeof originalValue === 'string' ? originalValue.trim() : originalValue,
-//     )
-//     .required(VALIDATION_MESSAGES.IS_REQUIRED({name: 'Confirm Password'})),
-// });
-
-// export const cardValidationSchema = createObjectShape({
-//   cardNumber: createStringValidationSchema({
-//     name: 'Card number',
-//     regex: REGEX.CARD_NUMBER,
-//   }),
-//   cvv: createStringValidationSchema({
-//     name: 'CVV',
-//     regex: REGEX.CVV,
-//   }),
-//   expiryDate: createStringValidationSchema({
-//     name: 'Expiry date',
-//     regex: REGEX.EXPIRY_DATE,
-//   }),
-// });
-
-// export const contactUsValidationSchema = createObjectShape({
-//   email: emailSchema,
-//   name: createStringValidationSchema({
-//     name: 'Name',
-//   }),
-//   message: createStringValidationSchema({
-//     name: 'Message',
-//     minLength: 50,
-//     maxLength: 500,
-//   }),
-//   phone: phoneNumberSchema,
-// });
-
-// export const editProfileValidationSchema = createObjectShape({
-//   username: userNameSchema,
-//   phone: phoneNumberSchema,
-//   twitter: linkSchema,
-//   website: linkSchema,
-//   linkedin: linkSchema,
-//   name: createStringValidationSchema({
-//     name: 'Name',
-//   }),
-//   location: createStringValidationSchema({
-//     name: 'Location',
-//     minLength: 3,
-//     maxLength: 20,
-//   }),
-//   bio: createStringValidationSchema({
-//     name: 'Bio',
-//     minLength: 3,
-//     maxLength: 25,
-//   }),
-//   about: createStringValidationSchema({
-//     name: 'Description',
-//     minLength: 10,
-//     maxLength: 500,
-//   }),
-// });
-
-// // Utility functions
-// export const formatCardNumber = (value: string): string => {
-//   return value
-//     .replace(/\s/g, '')
-//     .replace(/(.{4})/g, '$1 ')
-//     .trim();
-// };
-
-// export const formatExpiryDate = (value: string): string => {
-//   const cleanedValue = value.replace(/\D/g, '');
-//   return cleanedValue.replace(/(.{2})/, '$1/').trim();
-// };

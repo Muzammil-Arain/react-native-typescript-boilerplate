@@ -1,23 +1,17 @@
-import {View, StyleSheet} from 'react-native';
-import {ModalComponent} from '../common/Modal';
-import {Typography} from '../common/Typography';
-import {COMMON_TEXT} from '../../constants/screens/index';
-import {screenWidth} from '../../utils/helpers/functions';
-import {FontSize, FontWeight} from 'types/fontTypes';
-import {SocialButton} from './AuthComponent';
-import {IMAGES, SVG} from 'constants/assets';
-import {Button, Input, Photo, RowComponent} from 'components/common';
-import {VARIABLES} from 'constants/common';
-import {COLORS} from 'utils/colors';
-import {useFormikForm} from 'hooks/useFormik';
-import {
-  cardValidationSchema,
-  formatCardNumber,
-  formatExpiryDate,
-} from 'utils/validations';
-import {FocusProvider} from 'hooks/useFocus';
-import {replace} from 'navigation/Navigators';
-import {SCREENS} from 'constants/routes';
+import { View, StyleSheet } from 'react-native';
+import { ModalComponent } from '../common/Modal';
+import { Typography } from '../common/Typography';
+import { COMMON_TEXT } from '../../constants/screens/index';
+import { screenWidth } from '../../utils/helpers/functions';
+import { FontSize, FontWeight } from 'types/fontTypes';
+import { SocialButton } from './AuthComponent';
+import { SVG } from 'constants/assets';
+import { Button, Input, RowComponent } from 'components/common';
+import { VARIABLES } from 'constants/common';
+import { COLORS } from 'utils/colors';
+import { useFormikForm } from 'hooks/useFormik';
+import { cardValidationSchema, formatCardNumber, formatExpiryDate } from 'utils/validations';
+import { FocusProvider } from 'hooks/useFocus';
 
 interface PaymentModalProps {
   showPaymentModal: boolean;
@@ -44,13 +38,13 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     expiryDate: '',
   };
 
-  const handleSubmit = async (values: PaymentFormValues) => {
+  const handleSubmit = async (_: PaymentFormValues) => {
     setShowPaymentModal(false);
     if (isFromBooking) {
-      replace(SCREENS.BOOKING_DETAILS);
+      // replace(SCREENS.BOOKING_DETAILS);
       return;
     }
-    replace(SCREENS.COURSE_DETAILS);
+    // replace(SCREENS.COURSE_DETAILS);
   };
 
   const formik = useFormikForm<PaymentFormValues>({
@@ -75,13 +69,12 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
       wantToCloseOnBack
       scroll
       wantToCloseOnTop
-      modalContainer={{flex: 2}}
+      modalContainerStyle={{ flex: 2 }}
       modalVisible={showPaymentModal}
-      setModalVisible={setShowPaymentModal}>
+      setModalVisible={setShowPaymentModal}
+    >
       <View style={styles.modalContent}>
-        <Typography style={styles.modalTitle}>
-          {COMMON_TEXT.CHOOSE_PAYMENT_METHOD}
-        </Typography>
+        <Typography style={styles.modalTitle}>{COMMON_TEXT.CHOOSE_PAYMENT_METHOD}</Typography>
         <RowComponent style={styles.buttonRow}>
           <SocialButton
             textStyle={styles.socialButtonText}
@@ -114,10 +107,15 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             placeholder={COMMON_TEXT.ENTER_YOUR_NAME}
             error={formik.errors.name}
             touched={Boolean(formik.touched.name && formik.submitCount)}
+            startIcon={{
+              componentName: VARIABLES.AntDesign,
+              iconName: 'user',
+              size: 25,
+            }}
           />
           <Input
             titleStyle={styles.title}
-            keyboardType="number-pad"
+            keyboardType='number-pad'
             name={COMMON_TEXT.CARD_NUMBER}
             title={COMMON_TEXT.CARD_NUMBER}
             onChangeText={handleCardNunber}
@@ -127,11 +125,16 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             placeholder={COMMON_TEXT.ENTER_CARD_NUMBER}
             error={formik.errors.cardNumber}
             touched={Boolean(formik.touched.cardNumber && formik.submitCount)}
+            startIcon={{
+              componentName: VARIABLES.AntDesign,
+              iconName: 'credit-card',
+              size: 25,
+            }}
           />
           <RowComponent style={styles.inputRow}>
             <Input
               titleStyle={styles.title}
-              keyboardType="number-pad"
+              keyboardType='number-pad'
               name={COMMON_TEXT.EXPIRY_DATE}
               maxLength={5}
               title={COMMON_TEXT.EXPIRY_DATE}
@@ -142,10 +145,15 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               placeholder={COMMON_TEXT.ENTER_EXPIRY_DATE}
               error={formik.errors.expiryDate}
               touched={Boolean(formik.touched.expiryDate && formik.submitCount)}
+              startIcon={{
+                componentName: VARIABLES.AntDesign,
+                iconName: 'calendar',
+                size: 25,
+              }}
             />
             <Input
               titleStyle={styles.title}
-              keyboardType="number-pad"
+              keyboardType='number-pad'
               name={COMMON_TEXT.CVV}
               title={COMMON_TEXT.CVV}
               containerStyle={styles.inputField}
@@ -156,6 +164,11 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               placeholder={COMMON_TEXT.ENTER_YOUR_CVV}
               error={formik.errors.cvv}
               touched={Boolean(formik.touched.cvv && formik.submitCount)}
+              startIcon={{
+                componentName: VARIABLES.AntDesign,
+                iconName: 'lock',
+                size: 25,
+              }}
             />
           </RowComponent>
         </FocusProvider>
@@ -163,6 +176,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         <Button
           title={COMMON_TEXT.PAY_NOW}
           onPress={formik.handleSubmit}
+          loading={true}
           style={styles.payNowButton}
         />
       </View>

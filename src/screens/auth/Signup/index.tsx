@@ -1,65 +1,64 @@
 import { StyleSheet } from 'react-native';
-import { AUTH_TEXT, COMMON_TEXT, SCREENS, VARIABLES } from 'constants/index';
+import { AUTH_TEXT, COMMON_TEXT, VARIABLES } from 'constants/index';
 import {
   COLORS,
   deviceDetails,
-  // getFCMToken,
+  normalizePhoneNumber,
   screenWidth,
-  setItem,
   signUpValidationSchema,
 } from 'utils/index';
 import { FocusProvider, useFormikForm } from 'hooks/index';
 import { FontSize } from 'types/fontTypes';
 import { Button, Input, AuthComponent, PhoneInputComponent } from 'components/index';
-import { signUpUser } from 'api/functions/auth';
 import { getCurrentLocation, reverseGeocode } from 'utils/location';
-import { useAppDispatch } from 'types/reduxTypes';
-import { setIsUserLoggedIn } from 'store/slices/appSettings';
-import { setUserDetails } from 'store/slices/user';
-import { navigate } from 'navigation/Navigators';
+import { signUpUser } from 'api/functions/auth';
 
 interface SignUpFormValues {
   email: string;
   full_name: string;
-  username: string;
-  phoneNumber: string;
+  user_name: string;
+  phone_number: string;
   password: string;
   country: string;
   confirmPassword: string;
+  country_code: string;
+  calling_code: string;
   showPassword: boolean;
   showConfirmPassword: boolean;
 }
 
 export const SignUp = () => {
-  const dispatch = useAppDispatch();
   const initialValues: SignUpFormValues = {
     email: __DEV__ ? 'shahid@mailinator.com' : '',
     password: __DEV__ ? 'Passward123!' : '',
     full_name: __DEV__ ? 'Shahid Raza' : '',
-    username: __DEV__ ? 'shahid26' : '',
+    user_name: __DEV__ ? 'shahid26' : '',
     country: __DEV__ ? 'Pakistan' : '',
-    phoneNumber: __DEV__ ? '24244562' : '',
+    phone_number: __DEV__ ? '3242445623' : '',
+    country_code: __DEV__ ? 'PK' : 'NG',
+    calling_code: __DEV__ ? '+92' : '+234',
     confirmPassword: __DEV__ ? 'Passward123!' : '',
     showPassword: false,
     showConfirmPassword: false,
   };
 
   const handleSubmit = async (values: SignUpFormValues) => {
+    const deviceInfo = await deviceDetails();
+    const phone_number = normalizePhoneNumber(values.phone_number, values.calling_code);
     const data: Login_SignUp = {
       email: values?.email,
       password: values?.password,
       full_name: values?.full_name,
-      username: values?.username,
+      user_name: values?.user_name,
       country: values?.country,
-      phone: values?.phoneNumber,
-      // device_token: await getFCMToken(),
-      ...deviceDetails(),
+      country_code: values.country_code,
+      calling_code: values.calling_code,
+      phone_number,
+      ...deviceInfo,
     };
-    navigate(SCREENS.VERIFICATION);
-    // dispatch(setIsUserLoggedIn(true));
-    // setItem(VARIABLES.IS_USER_LOGGED_IN, VARIABLES.IS_USER_LOGGED_IN);
-    // signUpUser({ data });
+    signUpUser({ data });
   };
+
   const formik = useFormikForm<SignUpFormValues>({
     initialValues,
     validationSchema: signUpValidationSchema,
@@ -100,16 +99,16 @@ export const SignUp = () => {
         <Input
           name={COMMON_TEXT.USERNAME}
           title={COMMON_TEXT.USERNAME}
-          onChangeText={formik.handleChange('username')}
-          onBlur={formik.handleBlur('username')}
-          value={formik.values.username}
+          onChangeText={formik.handleChange('user_name')}
+          onBlur={formik.handleBlur('user_name')}
+          value={formik.values.user_name}
           placeholder={COMMON_TEXT.ENTER_USER_NAME}
           startIcon={{
             componentName: VARIABLES.Feather,
             iconName: 'user',
           }}
-          error={formik.errors.username}
-          touched={Boolean(formik.touched.username && formik.submitCount)}
+          error={formik.errors.user_name}
+          touched={Boolean(formik.touched.user_name && formik.submitCount)}
         />
         <Input
           name={COMMON_TEXT.EMAIL}
@@ -152,8 +151,10 @@ export const SignUp = () => {
         <PhoneInputComponent
           name={COMMON_TEXT.PHONE_NUMBER}
           title={COMMON_TEXT.PHONE_NUMBER}
-          onChangeText={formik.handleChange('phoneNumber')}
-          value={formik.values.phoneNumber}
+          onChangeText={formik.handleChange('phone_number')}
+          value={formik.values.phone_number}
+          onChangeCountryCode={formik.handleChange('country_code')}
+          onChangeCallingCode={formik.handleChange('calling_code')}
           allowSpacing={false}
           defaultCode={__DEV__ ? 'PK' : 'NG'}
           startIcon={{
@@ -161,8 +162,8 @@ export const SignUp = () => {
             iconName: 'phone',
           }}
           placeholder={COMMON_TEXT.PHONE_NUMBER}
-          error={formik.errors.phoneNumber}
-          touched={Boolean(formik.touched.phoneNumber && formik.submitCount)}
+          error={formik.errors.phone_number}
+          touched={Boolean(formik.touched.phone_number && formik.submitCount)}
         />
 
         <Input
@@ -214,7 +215,12 @@ export const SignUp = () => {
           touched={Boolean(formik.touched.confirmPassword && formik.submitCount)}
         />
       </FocusProvider>
-      <Button title={COMMON_TEXT.REGISTER} onPress={formik.handleSubmit} style={styles.button} />
+      <Button
+        loading={true}
+        title={COMMON_TEXT.REGISTER}
+        onPress={formik.handleSubmit}
+        style={styles.button}
+      />
     </AuthComponent>
   );
 };

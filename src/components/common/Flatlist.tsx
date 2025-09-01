@@ -1,4 +1,4 @@
-import {LegacyRef} from 'react';
+import { LegacyRef } from 'react';
 import {
   FlatList,
   ListRenderItem,
@@ -6,15 +6,18 @@ import {
   TextStyle,
   RefreshControl,
   View,
+  ActivityIndicator,
 } from 'react-native';
-import {StyleType} from 'types/common';
+import { StyleType, voidFuntionType } from 'types/common';
 import NoItemFound from './NoItemFound';
+import { FlatListProps } from 'react-native';
 
-interface FlatListComponentProps<T> {
+interface FlatListComponentProps<T> extends FlatListProps<T> {
   data: T[];
-  renderItem?: ListRenderItem<T>;
+  renderItem: ListRenderItem<T>;
   containerStyle?: ViewStyle;
   numColumns?: number;
+  onEndReachedThreshold?: number;
   reference?: LegacyRef<FlatList<T>>;
   horizontal?: boolean;
   scrollEnabled?: boolean;
@@ -22,20 +25,22 @@ interface FlatListComponentProps<T> {
   contentContainerStyle?: StyleType;
   columnWrapperStyle?: StyleType;
   style?: StyleType;
+  keyExtractor?: (item: T, index: number) => string;
   getItemLayout?: (
     data: ArrayLike<T> | null | undefined,
     index: number,
-  ) => {length: number; offset: number; index: number};
+  ) => { length: number; offset: number; index: number };
   itemTextStyle?: TextStyle;
   HeaderComponent?: React.FC;
   FooterComponent?: React.FC;
   EmptyComponent?: React.FC;
-  onRefresh?: () => void;
+  onRefresh?: voidFuntionType;
   refreshing?: boolean;
   nestedScrollEnabled?: boolean;
-  pagination?: boolean;
   stickyHeaderIndices?: number[];
   noItemProps?: any;
+  onEndReached?: voidFuntionType;
+  showLoadingMore?: boolean;
 }
 
 export const FlatListComponent = <T,>({
@@ -48,25 +53,36 @@ export const FlatListComponent = <T,>({
   HeaderComponent,
   nestedScrollEnabled = true,
   FooterComponent,
-  bounces = false,
+  bounces = true,
   EmptyComponent,
   style,
   getItemLayout,
   onRefresh,
   stickyHeaderIndices,
+  keyExtractor,
   refreshing = false,
   scrollEnabled = horizontal ?? false,
-  pagination = false,
+  onEndReached,
+  onEndReachedThreshold = 0.2,
+  showLoadingMore = false,
   noItemProps,
   ...otherProps
 }: FlatListComponentProps<T>) => {
   const renderHeader = HeaderComponent ? <HeaderComponent /> : null;
-  const renderFooter = FooterComponent ? <FooterComponent /> : null;
-  const renderEmpty = EmptyComponent ? (
-    <EmptyComponent />
-  ) : (
-    <NoItemFound {...noItemProps} />
-  );
+
+  const renderFooter = () => {
+    if (FooterComponent) return <FooterComponent />;
+    if (showLoadingMore) {
+      return (
+        <View style={{ paddingVertical: 12, alignItems: 'center' }}>
+          <ActivityIndicator size='small' />
+        </View>
+      );
+    }
+    return null;
+  };
+
+  const renderEmpty = EmptyComponent ? <EmptyComponent /> : <NoItemFound {...noItemProps} />;
 
   return (
     <View>
@@ -82,7 +98,7 @@ export const FlatListComponent = <T,>({
         showsVerticalScrollIndicator={false}
         numColumns={numColumns}
         getItemLayout={getItemLayout}
-        keyExtractor={(_, index) => index.toString()}
+        keyExtractor={keyExtractor ?? ((_, index) => index.toString())}
         contentContainerStyle={contentContainerStyle}
         ListHeaderComponent={renderHeader}
         ListFooterComponent={renderFooter}
@@ -91,13 +107,11 @@ export const FlatListComponent = <T,>({
         onScrollToIndexFailed={() => {}}
         nestedScrollEnabled={nestedScrollEnabled}
         scrollEnabled={scrollEnabled}
+        onEndReached={onEndReached}
         refreshControl={
-          onRefresh && (
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-          )
+          onRefresh && <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
-        onEndReached={pagination ? onRefresh : undefined}
-        onEndReachedThreshold={0.5}
+        onEndReachedThreshold={onEndReachedThreshold}
         {...otherProps}
       />
     </View>

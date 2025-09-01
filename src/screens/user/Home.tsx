@@ -1,12 +1,12 @@
 import { StyleSheet, View } from 'react-native';
-import { HomeComponent, Icon, MessageBox, RowComponent, Wrapper } from 'components/index';
-import { screenHeight, screenWidth, STYLES, COLORS } from 'utils/index';
-import { IMAGES } from 'constants/assets';
-import { COMMON_TEXT, SCREENS, TEMPORARY_TEXT, VARIABLES } from 'constants/index';
-import { FontSize } from 'types/index';
+import { Icon, MessageBox, RowComponent, Wrapper } from 'components/index';
+import { screenHeight, screenWidth, STYLES, COLORS, greetings, safeNumber } from 'utils/index';
+import { SCREENS, VARIABLES } from 'constants/index';
+import { FontSize, useAppSelector } from 'types/index';
 import { navigate } from 'navigation/index';
 
 export const Home = () => {
+  const { userDetails } = useAppSelector(state => state?.user);
   return (
     <Wrapper backgroundColor={COLORS.PRIMARY} darkMode={false}>
       <View style={styles.headerContainer}>
@@ -16,13 +16,13 @@ export const Home = () => {
               navigate(SCREENS.PROFILE);
             }}
             containerStyle={styles.messageBoxContainer}
-            userImage={IMAGES.USER}
+            userImage={userDetails?.profile_image}
             imageStyle={styles.messageImageStyle}
             hideBorder={true}
             userNameStyle={styles.userNameStyle}
             messageStyle={styles.messageStyle}
-            userName={TEMPORARY_TEXT.JOHN_DOE}
-            message={COMMON_TEXT.NEED_A_HELP}
+            userName={userDetails?.full_name}
+            message={greetings()}
           />
           <RowComponent style={styles.iconContainer}>
             <Icon
@@ -46,11 +46,12 @@ export const Home = () => {
                 iconStyle={styles.iconStyle}
                 color={COLORS.PRIMARY}
               />
-              <View style={styles.notificationDot} />
+              {safeNumber(userDetails?.notification_count) > 0 && (
+                <View style={styles.notificationDot} />
+              )}
             </View>
           </RowComponent>
         </RowComponent>
-        <HomeComponent />
       </View>
     </Wrapper>
   );
@@ -60,7 +61,7 @@ const styles = StyleSheet.create({
   headerContainer: {
     backgroundColor: COLORS.PRIMARY,
     borderBottomLeftRadius: 50,
-    height: screenHeight(30),
+    height: screenHeight(29),
     borderBottomRightRadius: 50,
   },
   messageBoxContainer: {
@@ -69,6 +70,7 @@ const styles = StyleSheet.create({
   },
   userNameStyle: {
     color: COLORS.WHITE,
+    textTransform: 'capitalize',
   },
   iconStyle: {
     backgroundColor: COLORS.WHITE,

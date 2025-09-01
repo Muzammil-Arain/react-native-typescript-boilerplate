@@ -1,113 +1,177 @@
-import {StyleSheet, View} from 'react-native';
-import {
-  Header,
-  Icon,
-  RowComponent,
-  Typography,
-  Wrapper,
-} from 'components/common';
-import {
-  COMMON_TEXT,
-  HOME_TEXT,
-  SETTINGS_TEXT,
-  TEMPORARY_TEXT,
-} from 'constants/screens';
-import {VARIABLES} from 'constants/common';
-import {COLORS} from 'utils/colors';
-import {FLEX_CENTER, STYLES} from 'utils/commonStyles';
-import {FontSize, FontWeight} from 'types/fontTypes';
-import {navigate} from 'navigation/Navigators';
-import {SCREENS} from 'constants/routes';
-import {voidFuntionType} from 'types/common';
-import {setIsUserLoggedIn} from 'store/slices/appSettings';
-import {removeMultipleItem} from 'utils/storage';
-import {useAppDispatch} from 'types/reduxTypes';
-
-type Props = {
-  iconName: string;
-  title: string;
-  onPress: voidFuntionType;
-};
-
-const ItemsView: React.FC<Props> = ({iconName, title, onPress}) => (
-  <RowComponent onPress={onPress} style={styles.rowComponent}>
-    <Icon
-      componentName={VARIABLES.MaterialIcons}
-      iconName={iconName}
-      color={COLORS.SECONDARY}
-      size={FontSize.ExtraLarge}
-    />
-    <Typography style={styles.typography}>{title}</Typography>
-  </RowComponent>
-);
+import { StyleSheet, View } from 'react-native';
+import { Button, Icon, RowComponent, Wrapper } from 'components/common';
+import { VARIABLES } from 'constants/common';
+import { COLORS } from 'utils/colors';
+import { STYLES } from 'utils/commonStyles';
+import { FontSize, FontWeight } from 'types/fontTypes';
+import { navigate } from 'navigation/Navigators';
+import { SCREENS } from 'constants/routes';
+import { setIsUserLoggedIn } from 'store/slices/appSettings';
+import { clearAllStorageItems } from 'utils/storage';
+import { useAppDispatch } from 'types/reduxTypes';
+import CustomSwitch from 'components/common/SwitchButton';
+import { useState } from 'react';
+import { COMMON_TEXT } from 'constants/screens';
+import { deleteAccount, logout } from 'api/functions/app/settings';
+import { LogoutModal } from 'components/common/LogoutModal';
+import { setUserDetails } from 'store/slices/user';
 
 export const Settings = () => {
   const dispatch = useAppDispatch();
-  const handleDeactivateAccount = async () => {
+  const [isDeleteSelected, setIsDeleteSelected] = useState(false);
+  const [isModalVisible, setIsModalVisible] = useState(false);
+  const [isNotificationsEnabled, setIsNotificationsEnabled] = useState(true);
+
+  const handleAccount = async ({ isDelete }: { isDelete: boolean }) => {
     dispatch(setIsUserLoggedIn(false));
-    await removeMultipleItem([
-      VARIABLES.USER_TOKEN,
-      VARIABLES.IS_USER_LOGGED_IN,
-    ]);
+    dispatch(setUserDetails(null));
+    if (isDelete) {
+      deleteAccount({});
+    } else {
+      logout({ device_udid: 'ewe' });
+    }
+    clearAllStorageItems();
   };
 
+  const tabs = [
+    {
+      title: COMMON_TEXT.LANGUAGE,
+      onPress: () => navigate(SCREENS.LANGUAGE),
+    },
+    {
+      title: COMMON_TEXT.NOTIFICATIONS,
+      onPress: () => {},
+      endIcon: (
+        <CustomSwitch
+          style={styles.switch}
+          value={isNotificationsEnabled}
+          onValueChange={setIsNotificationsEnabled}
+        />
+      ),
+    },
+    {
+      title: COMMON_TEXT.PRIVACY_POLICY,
+      onPress: () =>
+        navigate(SCREENS.PRIVACY_POLICY, {
+          title: COMMON_TEXT.PRIVACY_POLICY,
+        }),
+    },
+    {
+      title: COMMON_TEXT.TERMS_AND_CONDITIONS,
+      onPress: () =>
+        navigate(SCREENS.PRIVACY_POLICY, {
+          title: COMMON_TEXT.TERMS_AND_CONDITIONS,
+        }),
+    },
+    {
+      title: COMMON_TEXT.ABOUT_US,
+      onPress: () =>
+        navigate(SCREENS.PRIVACY_POLICY, {
+          title: COMMON_TEXT.ABOUT_US,
+        }),
+    },
+    {
+      title: COMMON_TEXT.CONTACT_US,
+      onPress: () => navigate(SCREENS.CONTACT_US),
+    },
+    {
+      title: COMMON_TEXT.LOGOUT,
+      onPress: () => {
+        setIsDeleteSelected(false);
+        setIsModalVisible(true);
+      },
+      color: COLORS.RED,
+    },
+    {
+      title: 'Delete Account',
+      onPress: () => {
+        setIsDeleteSelected(true);
+        setIsModalVisible(true);
+      },
+      color: COLORS.RED,
+    },
+  ];
+
   return (
-    <>
-      <Wrapper>
-        <Header title={COMMON_TEXT.SETTINGS} />
-        <View style={STYLES.CONTAINER}>
-          <ItemsView
-            iconName="language"
-            title={COMMON_TEXT.LANGUAGES}
-            onPress={() => navigate(SCREENS.LANGUAGE)}
-          />
-        </View>
-        <View style={STYLES.CONTAINER}>
-          <ItemsView
-            iconName="help"
-            title={COMMON_TEXT.HELP_AND_SUPPORT}
-            onPress={() => navigate(SCREENS.HELP)}
-          />
-        </View>
-      </Wrapper>
-      <View style={styles.footerContainer}>
-        <Typography
-          onPress={handleDeactivateAccount}
-          style={styles.deactivateText}>
-          {COMMON_TEXT.DEACTIVATE_ACCOUNT}
-        </Typography>
-        <Typography style={styles.infoText}>
-          {SETTINGS_TEXT.TRANSFORMATIONAL_CUPPING}
-        </Typography>
-        <Typography style={styles.infoText}>
-          {TEMPORARY_TEXT.VERSION}
-        </Typography>
+    <Wrapper useScrollView useSafeArea={false} showAppLoader>
+      <View style={styles.tabsContainer}>
+        {tabs.map(({ title, onPress, endIcon, color = COLORS.PRIMARY }) => (
+          <RowComponent style={styles.rowContainer} onPress={onPress} key={title}>
+            <Button
+              key={title}
+              onPress={onPress}
+              containerStyle={styles.buttonContainer}
+              title={title}
+              textStyle={{ ...styles.buttonText, color }}
+              style={styles.button}
+            />
+            {endIcon ? (
+              endIcon
+            ) : (
+              <Icon
+                componentName={VARIABLES.Entypo}
+                iconName={'chevron-small-right'}
+                color={color ? color : COLORS.BORDER}
+                iconStyle={{ marginRight: 10 }}
+                size={FontSize.Large}
+              />
+            )}
+          </RowComponent>
+        ))}
       </View>
-    </>
+      <LogoutModal
+        isVisible={isModalVisible}
+        setIsVisible={setIsModalVisible}
+        isDelete={isDeleteSelected}
+        onConfirm={() => handleAccount({ isDelete: isDeleteSelected })}
+      />
+    </Wrapper>
   );
 };
 
 const styles = StyleSheet.create({
-  rowComponent: {
-    marginTop: 25,
-    ...STYLES.GAP_25,
+  rowContainer: {
+    borderBottomColor: COLORS.LIGHT_GREY,
+    borderBottomWidth: 0.5,
+  },
+  buttonContainer: {
     justifyContent: 'flex-start',
+    gap: 20,
+
+    padding: 17,
+    borderRadius: 15,
   },
-  typography: {
-    fontSize: FontSize.MediumLarge,
+  button: {
+    padding: 0,
+    backgroundColor: COLORS.TRANSPARENT,
   },
-  footerContainer: {
-    marginVertical: 20,
-    ...FLEX_CENTER,
-    ...STYLES.GAP_5,
-  },
-  deactivateText: {
-    color: COLORS.ERROR,
-    fontWeight: FontWeight.Black,
-    fontSize: FontSize.Large,
-  },
-  infoText: {
-    color: COLORS.GRAY,
+  buttonText: {
     fontSize: FontSize.MediumSmall,
+    fontWeight: FontWeight.Medium,
+  },
+  notificationDot: {
+    backgroundColor: COLORS.RED,
+    height: 8,
+    width: 8,
+    borderRadius: 8,
+    borderColor: COLORS.PRIMARY,
+    position: 'absolute',
+    right: 8,
+    top: 9,
+    borderWidth: 1,
+  },
+  iconStyle: {
+    padding: 6,
+    borderRadius: 6,
+    ...STYLES.SHADOW,
+  },
+  tabsContainer: {
+    borderRadius: 10,
+    marginHorizontal: 20,
+    marginTop: 20,
+    ...STYLES.SHADOW,
+  },
+  switch: {
+    marginRight: 10,
   },
 });
