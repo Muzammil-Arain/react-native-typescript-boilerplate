@@ -24,7 +24,7 @@ Before starting, ensure you have the following tools installed on your system:
 First, clone the React Native boilerplate project to your local machine:
 
 ```bash
-git clone https://github.com/MuhammadShahidRaza/React-Native-Boilerplate.git
+git clone https://github.com/Muzammil-Arain/muzmmmmil_RNBoilerplate.git
 cd <project-folder>
 ```
 
